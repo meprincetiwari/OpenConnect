@@ -55,6 +55,11 @@ class CustomerService:
 
         health = await client.ready()
 
+        if health.get("forwarding_approved") is not True:
+            raise SessionAccessError(
+                "Customer forwarding approval unavailable"
+            )
+
         expected = session["whatsapp_identity"]
         actual = health.get("whatsapp_identity")
 

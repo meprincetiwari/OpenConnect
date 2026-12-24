@@ -48,6 +48,7 @@ def environment(tmp_path):
 
             return {
                 "connected": True,
+                "forwarding_approved": True,
                 "session_id": self.worker.session_id,
                 "whatsapp_identity": identities.get(
                     self.worker.session_id

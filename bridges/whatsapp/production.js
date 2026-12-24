@@ -34,7 +34,7 @@ import {
 import pino from 'pino';
 import express from 'express';
 import dotenv from 'dotenv';
-import { timingSafeEqual } from 'node:crypto';
+import { timingSafeEqual, randomBytes } from 'node:crypto';
 
 dotenv.config();
 
@@ -69,6 +69,9 @@ let connected = false;
 let selfJid = null;
 let sessionStartedAt = 0;
 let chatActive = false;
+let forwardingApproved = false;
+let approvalCode = null;
+let approvalRevoked = false;
 let sessionEpoch = 0;
 
 const generatedIds = new Set();
@@ -193,7 +196,18 @@ async function connectCustomer() {
             sessionStartedAt =
                 Math.floor(Date.now() / 1000);
 
+            forwardingApproved = false;
+            approvalRevoked = false;
+
+            approvalCode = randomBytes(4)
+                .toString('hex');
+
             connected = true;
+
+            console.log(
+                'Customer approval command:',
+                `/approve ${approvalCode}`
+            );
 
             console.log('\nCUSTOMER CONNECTED');
             console.log('Self-chat identity initialized');
@@ -202,6 +216,8 @@ async function connectCustomer() {
         if (connection === 'close') {
 
             connected = false;
+            forwardingApproved = false;
+            approvalCode = null;
             clearPolls();
         clearReplyMessages();
             chatActive = false;
@@ -356,7 +372,56 @@ async function connectCustomer() {
                 seenMessages.has(id)
             ) continue;
 
-            if (text.trim() === '/connect') {
+            const command = text.trim();
+
+            if (
+                approvalCode &&
+                !approvalRevoked &&
+                command === `/approve ${approvalCode}`
+            ) {
+
+                seenMessages.add(id);
+
+                forwardingApproved = true;
+                approvalCode = null;
+
+                await sendInternal(
+                    'OpenConnect approval recorded. ' +
+                    'Send /revoke to withdraw permission.'
+                );
+
+                console.log(
+                    '[SUCCESS] Customer explicitly approved forwarding'
+                );
+
+                continue;
+            }
+
+            if (command === '/revoke') {
+
+                seenMessages.add(id);
+
+                forwardingApproved = false;
+                approvalRevoked = true;
+                approvalCode = null;
+                chatActive = false;
+
+                sessionEpoch++;
+                incomingQueue.length = 0;
+
+                clearPolls();
+                clearReplyMessages();
+
+                await sendInternal(
+                    'OpenConnect permission withdrawn.'
+                );
+
+                continue;
+            }
+
+            if (!forwardingApproved) continue;
+
+            if (command === '/connect') {
                 seenMessages.add(id);
 
                 if (!chatActive) sessionEpoch++;
@@ -530,11 +595,26 @@ app.use((req, res, next) => {
     next();
 });
 
+app.use((req, res, next) => {
+
+    if (
+        req.path !== '/health' &&
+        !forwardingApproved
+    ) {
+        return res.status(403).json({
+            error: 'Customer approval required'
+        });
+    }
+
+    next();
+});
+
 app.get('/health', (req, res) => {
 
     res.json({
         service: 'OpenConnect Customer Session',
         session_id: SESSION_ID,
+        forwarding_approved: forwardingApproved,
         whatsapp_identity: connected ? selfJid : null,
         connected,
         chat_active: chatActive,
