@@ -1,9 +1,10 @@
 import os
+import secrets
 import re
 import subprocess
 import threading
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 
@@ -17,6 +18,13 @@ class Worker:
     session_id: str
     port: int
     process: subprocess.Popen
+    token: str = field(repr=False)
+
+    @property
+    def headers(self):
+        return {
+            "Authorization": f"Bearer {self.token}"
+        }
 
     @property
     def url(self):
@@ -94,11 +102,14 @@ class SessionManager:
 
             port = self.allocate_port()
 
+            token = secrets.token_urlsafe(48)
+
             environment = os.environ.copy()
 
             environment.update({
                 "OPENCONNECT_SESSION_ID": session_id,
-                "OPENCONNECT_WORKER_PORT": str(port)
+                "OPENCONNECT_WORKER_PORT": str(port),
+                "BRIDGE_TOKEN": token
             })
 
             process = self.process_factory(
@@ -110,7 +121,8 @@ class SessionManager:
             worker = Worker(
                 session_id=session_id,
                 port=port,
-                process=process
+                process=process,
+                token=token
             )
 
             self.workers[session_id] = worker
