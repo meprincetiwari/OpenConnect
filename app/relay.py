@@ -4,13 +4,9 @@ import time
 
 import httpx
 
-from services.media.message_registry import (
-    register_message,
-    register_result,
-    telegram_message_id,
-    whatsapp_message_id,
-    clear_messages
-)
+from database.production import database
+from database.message_mappings import MessageRegistry
+from config.runtime import runtime
 
 from services.media.polls import (
     remember_poll,
@@ -40,7 +36,7 @@ config = dotenv_values("bridges/whatsapp/.env")
 
 TOKEN = config["BRIDGE_TOKEN"]
 
-BASE_URL = "http://127.0.0.1:8002"
+BASE_URL = runtime.bridge_url
 
 HEADERS = {
     "Authorization": f"Bearer {TOKEN}"
@@ -49,6 +45,49 @@ HEADERS = {
 telegram = TelegramAdapter()
 
 OWNER = settings.telegram_chat_id
+
+SESSION_ID = "customer_a"
+
+database.initialize()
+
+registry = MessageRegistry(
+    database,
+    SESSION_ID,
+    OWNER
+)
+
+
+def register_message(whatsapp_id, telegram_id):
+    registry.register(whatsapp_id, telegram_id)
+
+
+def register_result(whatsapp_id, result):
+
+    if not isinstance(result, dict):
+        return
+
+    message = result.get("result", result)
+
+    if isinstance(message, dict):
+        registry.register(
+            whatsapp_id,
+            message.get("message_id")
+        )
+
+
+def telegram_message_id(whatsapp_id):
+    return registry.get_telegram_id(whatsapp_id)
+
+
+def whatsapp_message_id(telegram_id):
+    return registry.get_whatsapp_id(telegram_id)
+
+
+def clear_messages():
+    # Temporary conversation disconnection must not
+    # destroy historical message mappings.
+    pass
+
 START_TIME = int(time.time())
 
 
