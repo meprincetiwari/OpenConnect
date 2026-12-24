@@ -535,6 +535,7 @@ app.get('/health', (req, res) => {
     res.json({
         service: 'OpenConnect Customer Session',
         session_id: SESSION_ID,
+        whatsapp_identity: connected ? selfJid : null,
         connected,
         chat_active: chatActive,
         mode: 'self-chat-experiment',
