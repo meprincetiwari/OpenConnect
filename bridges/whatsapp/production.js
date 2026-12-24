@@ -40,7 +40,24 @@ dotenv.config();
 
 process.umask(0o077);
 
-const PORT = 8002;
+const PORT = Number(
+    process.env.OPENCONNECT_WORKER_PORT || 8002
+);
+
+const SESSION_ID =
+    process.env.OPENCONNECT_SESSION_ID || 'customer_a';
+
+if (!/^[a-zA-Z0-9_-]{1,64}$/.test(SESSION_ID)) {
+    throw new Error('Invalid session identifier');
+}
+
+if (
+    !Number.isInteger(PORT) ||
+    PORT < 1024 ||
+    PORT > 65535
+) {
+    throw new Error('Invalid worker port');
+}
 const TOKEN = process.env.BRIDGE_TOKEN;
 
 if (!TOKEN) {
@@ -104,7 +121,7 @@ async function connectCustomer() {
 
     const { state, saveCreds } =
         await useMultiFileAuthState(
-            './customer_sessions/customer_a'
+            `./customer_sessions/${SESSION_ID}`
         );
 
     const sock = makeWASocket({
@@ -517,6 +534,7 @@ app.get('/health', (req, res) => {
 
     res.json({
         service: 'OpenConnect Customer Session',
+        session_id: SESSION_ID,
         connected,
         chat_active: chatActive,
         mode: 'self-chat-experiment',
