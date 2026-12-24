@@ -115,6 +115,7 @@ class SessionManager:
             process = self.process_factory(
                 ["node", "production.js"],
                 cwd=str(BRIDGE_DIRECTORY),
+                umask=0o077,
                 env=environment
             )
 
