@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>OpenConnect</title>
+
+<style>
+* { box-sizing: border-box; }
+
+body {
+    margin: 0;
+    background: #f5f7fa;
+    color: #172033;
+    font-family: -apple-system, BlinkMacSystemFont,
+                 "Segoe UI", sans-serif;
+    min-height: 100vh;
+    display: grid;
+    place-items: center;
+    padding: 24px;
+}
+
+main {
+    background: white;
+    width: 100%;
+    max-width: 460px;
+    border: 1px solid #e2e8f0;
+    border-radius: 20px;
+    padding: 32px;
+}
+
+.brand {
+    font-size: 22px;
+    font-weight: 750;
+    letter-spacing: -0.8px;
+}
+
+h1 {
+    font-size: 25px;
+    letter-spacing: -0.8px;
+    margin-top: 36px;
+}
+
+p, li {
+    font-size: 14px;
+    line-height: 1.7;
+    color: #64748b;
+}
+
+#qr {
+    display: none;
+    width: 240px;
+    height: 240px;
+    margin: 24px auto;
+}
+
+#status {
+    text-align: center;
+    padding: 13px;
+    background: #f1f5f9;
+    border-radius: 10px;
+    font-size: 14px;
+}
+
+#approval {
+    display: none;
+    padding: 14px;
+    background: #f1f5f9;
+    overflow-wrap: anywhere;
+    border-radius: 10px;
+}
+
+.notice {
+    margin-top: 24px;
+    padding: 16px;
+    border-radius: 12px;
+    background: #f8fafc;
+    font-size: 12px;
+    line-height: 1.7;
+    color: #475569;
+}
+
+footer {
+    text-align: center;
+    color: #94a3b8;
+    margin-top: 24px;
+    font-size: 12px;
+}
+</style>
+</head>
+
+<body>
+<main>
+    <div class="brand">OpenConnect</div>
+
+    <h1>Connect your WhatsApp</h1>
+
+    <p>Connect securely with your authorized
+       Telegram contact.</p>
+
+    <img id="qr" alt="WhatsApp linking QR code">
+
+    <div id="status">Preparing your session...</div>
+
+    <ol>
+        <li>Open WhatsApp on your phone.</li>
+        <li>Select Linked Devices.</li>
+        <li>Scan the QR code shown above.</li>
+        <li>Review the permission notice and approve.</li>
+    </ol>
+
+    <div id="approval"></div>
+
+    <div class="notice">
+        Linking gives the OpenConnect worker broad access
+        to your WhatsApp account. Its forwarding logic is
+        restricted to your self-chat.
+
+        While forwarding is active, messages and personal
+        notes in that self-chat may be shared with your
+        authorized Telegram contact.
+
+        Send /stop to stop forwarding or /revoke to withdraw
+        approval. Unlink the device in WhatsApp to remove
+        its account access.
+    </div>
+
+    <footer>OpenConnect · Private onboarding</footer>
+</main>
+
+<script>
+const token = location.hash.slice(1);
+history.replaceState(null, "", location.pathname);
+
+async function refresh() {
+    const status = document.getElementById("status");
+    const qr = document.getElementById("qr");
+    const approval = document.getElementById("approval");
+
+    try {
+        const response = await fetch("/api/status", {
+            headers: {Authorization: "Bearer " + token},
+            cache: "no-store"
+        });
+
+        if (!response.ok) throw new Error("Unavailable");
+
+        const data = await response.json();
+
+        qr.style.display = data.qr ? "block" : "none";
+
+        if (data.qr) {
+            qr.src = data.qr;
+        } else {
+            qr.removeAttribute("src");
+        }
+
+        approval.style.display = "none";
+        approval.textContent = "";
+
+        if (data.forwarding_approved) {
+            status.textContent = "Forwarding approved";
+            return;
+        }
+
+        if (data.connected) {
+            status.textContent = "Awaiting your approval";
+
+            if (data.approval_command) {
+                approval.style.display = "block";
+                approval.textContent =
+                    "If you agree to the permissions below, " +
+                    "send this command in your WhatsApp self-chat: " +
+                    data.approval_command;
+            }
+        } else {
+            status.textContent = "Waiting for QR authentication";
+        }
+    } catch {
+        qr.style.display = "none";
+        qr.removeAttribute("src");
+        approval.style.display = "none";
+        approval.textContent = "";
+        status.textContent = "Onboarding session unavailable";
+    }
+
+    setTimeout(refresh, 2000);
+}
+
+refresh();
+</script>
+</body>
+</html>

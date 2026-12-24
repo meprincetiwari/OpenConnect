@@ -3,7 +3,7 @@ import asyncio
 
 from app.context import ApplicationContext
 from app.multi_relay import MultiRelay
-from app.onboarding import wait_for_approval
+from app.web_onboarding import web_wait_for_approval as wait_for_approval
 from app.worker_client import WorkerClient
 
 

@@ -69,6 +69,7 @@ let connected = false;
 let selfJid = null;
 let sessionStartedAt = 0;
 let chatActive = false;
+let onboardingQR = null;
 let forwardingApproved = false;
 let approvalCode = null;
 let approvalRevoked = false;
@@ -150,6 +151,7 @@ async function connectCustomer() {
         } = update;
 
         if (qr) {
+            onboardingQR = qr;
 
             console.log('\nCUSTOMER AUTHENTICATION');
             console.log('Scan using your own WhatsApp.');
@@ -202,6 +204,7 @@ async function connectCustomer() {
             approvalCode = randomBytes(4)
                 .toString('hex');
 
+            onboardingQR = null;
             connected = true;
 
             console.log(
@@ -599,6 +602,7 @@ app.use((req, res, next) => {
 
     if (
         req.path !== '/health' &&
+        req.path !== '/onboarding/qr' &&
         !forwardingApproved
     ) {
         return res.status(403).json({
@@ -607,6 +611,21 @@ app.use((req, res, next) => {
     }
 
     next();
+});
+
+app.get('/onboarding/qr', (req, res) => {
+    res.set('Cache-Control', 'no-store');
+
+    res.json({
+        session_id: SESSION_ID,
+        qr: connected ? null : onboardingQR,
+        connected,
+        forwarding_approved: forwardingApproved,
+        approval_command:
+            connected && approvalCode
+                ? `/approve ${approvalCode}`
+                : null
+    });
 });
 
 app.get('/health', (req, res) => {
