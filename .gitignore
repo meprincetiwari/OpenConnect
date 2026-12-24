@@ -91,3 +91,6 @@ backups/
 # IDE
 .idea/
 .vscode/
+
+# Runtime application data
+/data/
