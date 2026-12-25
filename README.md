@@ -131,3 +131,50 @@ security and reliability rather than new features.
 ## License
 
 MIT License. See [LICENSE](LICENSE).
+
+## Multi-conversation support (v0.2.0)
+
+OpenConnect supports multiple independent WhatsApp conversations
+through native Telegram bot topics.
+
+### Start topic mode
+
+    ./deployment/start-local.sh --topics --owners YOUR_TELEGRAM_CHAT_ID
+
+Enable Threaded Mode in BotFather before starting.
+
+### Telegram commands
+
+| Command | Description |
+|---|---|
+| /newcontact Name | Add a WhatsApp customer |
+| /contacts | List registered customers |
+| /resume | Resume an existing customer |
+| /relink | Reauthenticate an existing customer |
+| /cancelonboarding | Cancel onboarding |
+| /directmedia | Enable single-customer media compatibility |
+| /directmediaoff | Disable direct media |
+
+### WhatsApp commands
+
+| Command | Description |
+|---|---|
+| /approve CODE | Authorize forwarding |
+| /connect | Start or resume messaging |
+| /stop | Pause messaging |
+| /revoke | Withdraw consent |
+
+### Compatibility
+
+Use an updated Telegram client supporting private bot topics.
+Always select the intended customer topic before sending messages.
+
+QR onboarding currently runs locally on the OpenConnect host.
+OpenConnect is an unofficial, experimental integration and is
+not affiliated with Telegram, WhatsApp or Meta.
+
+### Feedback
+
+Report bugs and suggestions through GitHub Issues.
+Never include authentication credentials, approval codes,
+private messages or session files in public reports.
