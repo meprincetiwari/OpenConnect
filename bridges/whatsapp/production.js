@@ -125,7 +125,10 @@ async function connectCustomer() {
 
     const { state, saveCreds } =
         await useMultiFileAuthState(
-            `./customer_sessions/${SESSION_ID}`
+            `${
+        process.env.OPENCONNECT_AUTH_ROOT ||
+        './customer_sessions'
+    }/${SESSION_ID}`
         );
 
     const sock = makeWASocket({
