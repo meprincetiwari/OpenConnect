@@ -93,7 +93,7 @@ async def download_media(message):
     return None
 
 
-async def upload_media(chat_id, payload, reply_to=None):
+async def upload_media(chat_id, payload, reply_to=None, *, thread_id=None):
 
     media_type = payload["type"]
 
@@ -122,6 +122,9 @@ async def upload_media(chat_id, payload, reply_to=None):
     form = {
         "chat_id": str(chat_id)
     }
+
+    if thread_id is not None:
+        form["message_thread_id"] = str(thread_id)
 
     if reply_to:
         import json

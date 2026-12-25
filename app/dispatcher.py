@@ -135,6 +135,86 @@ class MessageDispatcher:
 
             return result
 
+    async def dispatch_topic(
+        self,
+        owner,
+        endpoint,
+        payload,
+        telegram_message_id=None,
+        reply_to=None,
+        session_id=None,
+        *, topics, thread_id
+    ):
+
+        owner = str(owner)
+
+        allowed = {
+            "/send",
+            "/send-media",
+            "/send-structured"
+        }
+
+        if endpoint not in allowed:
+            raise ValueError(
+                "Unsupported dispatch operation"
+            )
+
+        async with self.owner_lock(owner):
+
+            if not session_id or topics.resolve(owner, thread_id) != session_id:
+                raise SessionAccessError("Invalid topic route")
+
+            self.check_consent(owner, session_id)
+
+            registry = self.registry(
+                owner,
+                session_id
+            )
+
+            client = await self.service.verified_client(
+                owner,
+                session_id
+            )
+
+            outgoing = dict(payload)
+
+            # Never trust an externally supplied reply ID.
+            outgoing.pop("reply_to", None)
+
+            if reply_to:
+
+                original = registry.get_whatsapp_id(
+                    reply_to
+                )
+
+                if original:
+                    outgoing["reply_to"] = original
+
+            if topics.resolve(owner, thread_id) != session_id:
+                raise SessionAccessError("Topic route changed")
+
+            self.check_consent(owner, session_id)
+
+            self.service.router.get_authorized_session(
+                owner,
+                session_id
+            )
+
+            result = await client.request(
+                "POST",
+                endpoint,
+                outgoing
+            )
+
+            if result.get("accepted"):
+
+                registry.register(
+                    result.get("message_id"),
+                    telegram_message_id
+                )
+
+            return result
+
     async def select(self, owner, session_id):
 
         async with self.owner_lock(owner):

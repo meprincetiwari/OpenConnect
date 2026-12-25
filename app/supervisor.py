@@ -24,9 +24,9 @@ class WorkerSupervisor:
 
     async def check_workers(self):
 
-        for owner, session_id in list(
-            self.relay.routes.items()
-        ):
+        pairs = (self.relay.route_pairs() if hasattr(self.relay, "route_pairs")
+                 else list(self.relay.routes.items()))
+        for owner, session_id in pairs:
 
             session = self.context.sessions.get(
                 session_id, owner

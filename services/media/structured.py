@@ -64,7 +64,7 @@ def extract_structured(message):
 
 
 async def upload_structured(
-    telegram, chat_id, payload, reply_to=None
+    telegram, chat_id, payload, reply_to=None, *, thread_id=None
 ):
 
     reply_parameters = (
@@ -76,6 +76,9 @@ async def upload_structured(
         }
         if reply_to else {}
     )
+
+    if thread_id is not None:
+        reply_parameters["message_thread_id"] = thread_id
 
     kind = payload["type"]
 
@@ -93,6 +96,7 @@ async def upload_structured(
 
     if kind == "contacts":
 
+        result = None
         for card in payload["cards"]:
 
             vcard = card.get("vcard", "")
@@ -115,7 +119,7 @@ async def upload_structured(
             if not re.fullmatch(r"\+?[0-9]{7,15}", phone):
                 continue
 
-            await telegram.request(
+            result = await telegram.request(
                 "sendContact",
                 {
                     "chat_id": chat_id,
@@ -126,7 +130,9 @@ async def upload_structured(
                 }
             )
 
-        return
+        if result is None:
+            raise ValueError("No valid contacts")
+        return result
 
     if kind == "poll":
 

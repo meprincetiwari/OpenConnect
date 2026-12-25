@@ -10,6 +10,10 @@ from app.worker_client import WorkerClient
 
 async def main(owners):
 
+    from adapters.telegram.client import TelegramAdapter
+    bot = await TelegramAdapter().healthcheck()
+    if bot["result"].get("has_topics_enabled") is True:
+        raise RuntimeError("Topic mode enabled; start with --topics to avoid ambiguous routing")
     context = ApplicationContext()
     relay = MultiRelay(context)
     recovery = SessionRecovery(context)
@@ -121,6 +125,7 @@ if __name__ == "__main__":
         help="Authorized private Telegram chat IDs"
     )
 
+    parser.add_argument("--topics", action="store_true", help="Use dedicated conversation topics")
     arguments = parser.parse_args()
 
     owners = arguments.owners
@@ -140,7 +145,11 @@ if __name__ == "__main__":
 
     try:
 
-        asyncio.run(main(owners))
+        if arguments.topics:
+            from app.topic_main import main as topic_main
+            asyncio.run(topic_main(owners))
+        else:
+            asyncio.run(main(owners))
 
     except KeyboardInterrupt:
 

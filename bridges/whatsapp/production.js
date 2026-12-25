@@ -67,6 +67,7 @@ if (!TOKEN) {
 let socket = null;
 let connected = false;
 let selfJid = null;
+let lastDisconnectCode = null;
 let sessionStartedAt = 0;
 let chatActive = false;
 let onboardingQR = null;
@@ -208,6 +209,7 @@ async function connectCustomer() {
                 .toString('hex');
 
             onboardingQR = null;
+            lastDisconnectCode = null;
             connected = true;
 
             console.log(
@@ -233,6 +235,7 @@ async function connectCustomer() {
             const code =
                 lastDisconnect?.error?.output?.statusCode;
 
+            lastDisconnectCode = code ?? null;
             console.log('Connection closed:', code);
 
             if (code === DisconnectReason.restartRequired) {
@@ -392,8 +395,14 @@ async function connectCustomer() {
                 approvalCode = null;
 
                 await sendInternal(
-                    'OpenConnect approval recorded. ' +
-                    'Send /revoke to withdraw permission.'
+                    '*OpenConnect — Approval successful* ✅\n\n' +
+                    'Your WhatsApp connection has been authorized.\n\n' +
+                    'Send */connect* to start chatting with your Telegram contact.\n\n' +
+                    '*Available commands:*\n\n' +
+                    '/connect — Start or resume chatting\n' +
+                    '/stop — Pause conversation\n' +
+                    '/revoke — Withdraw permission\n\n' +
+                    'Please use this self-chat for your OpenConnect conversation.'
                 );
 
                 console.log(
@@ -638,6 +647,7 @@ app.get('/health', (req, res) => {
         session_id: SESSION_ID,
         forwarding_approved: forwardingApproved,
         whatsapp_identity: connected ? selfJid : null,
+        disconnect_code: lastDisconnectCode,
         connected,
         chat_active: chatActive,
         mode: 'self-chat-experiment',

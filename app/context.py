@@ -1,6 +1,7 @@
 from database.production import ProductionDatabase
 from database.deliveries import DeliveryRegistry
 from database.customer_sessions import SessionRegistry
+from database.conversation_topics import TopicRegistry
 from database.active_sessions import ActiveSessionRegistry
 from database.customer_consent import ConsentRegistry
 
@@ -36,6 +37,8 @@ class ApplicationContext:
         )
 
         self.sessions.initialize()
+        self.topics = TopicRegistry(self.database)
+        self.topics.initialize()
 
         self.active_sessions = ActiveSessionRegistry(
             self.database
