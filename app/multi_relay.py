@@ -519,7 +519,23 @@ class MultiRelay:
                         message["id"]
                     )
 
-                    if key not in self.delivered:
+                    registry = self.registry(
+                        owner, session_id
+                    )
+
+                    already_delivered = (
+                        message.get("type") in (
+                            "message", "media", "structured"
+                        )
+                        and registry.get_telegram_id(
+                            message["id"]
+                        ) is not None
+                    )
+
+                    if (
+                        key not in self.delivered
+                        and not already_delivered
+                    ):
 
                         await self.forward_incoming(
                             owner, session_id, message

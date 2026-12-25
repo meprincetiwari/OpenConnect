@@ -2,6 +2,7 @@ import argparse
 import asyncio
 
 from app.context import ApplicationContext
+from app.recovery import SessionRecovery
 from app.multi_relay import MultiRelay
 from app.web_onboarding import web_wait_for_approval as wait_for_approval
 from app.worker_client import WorkerClient
@@ -11,6 +12,8 @@ async def main(owners):
 
     context = ApplicationContext()
     relay = MultiRelay(context)
+    recovery = SessionRecovery(context)
+    ready_sessions = set()
 
     created_sessions = []
 
@@ -18,7 +21,15 @@ async def main(owners):
 
         for owner in owners:
 
-            session_id = context.sessions.create(owner)
+            session_id, restored = recovery.resolve(owner)
+
+            context.consent.revoke(owner, session_id)
+
+            print(
+                "[SESSION]",
+                "Restoring existing session"
+                if restored else "Creating new session"
+            )
 
             created_sessions.append(
                 (owner, session_id)
@@ -38,8 +49,8 @@ async def main(owners):
 
             identity = health["whatsapp_identity"]
 
-            if not context.sessions.authenticate(
-                session_id, owner, identity
+            if not recovery.bind_identity(
+                owner, session_id, identity, restored
             ):
                 raise RuntimeError(
                     "Authentication rejected"
@@ -57,6 +68,7 @@ async def main(owners):
             )
 
             relay.add_route(owner, session_id)
+            ready_sessions.add(session_id)
 
             print("[SUCCESS] Customer route registered")
             print(
@@ -78,13 +90,13 @@ async def main(owners):
 
             try:
 
-                context.consent.revoke(
-                    owner, session_id
-                )
+                recovery.suspend(owner, session_id)
 
-                context.router.revoke_session(
-                    owner, session_id
-                )
+                if session_id not in ready_sessions:
+
+                    context.router.revoke_session(
+                        owner, session_id
+                    )
 
             except Exception as exc:
 
