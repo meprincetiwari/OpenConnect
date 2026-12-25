@@ -108,19 +108,71 @@ class MultiRelay:
 
         self.check_route(owner, session_id)
 
-        result = await self.context.dispatcher.dispatch(
-            owner,
-            endpoint,
-            payload,
-            telegram_message_id=message_id,
-            reply_to=reply_to,
-            session_id=session_id
-        )
+        direction = "tg_to_wa"
+        deliveries = self.context.deliveries
 
-        if not result.get("accepted"):
-            raise RuntimeError("Worker rejected delivery")
+        if message_id:
 
-        return result
+            reserved = deliveries.reserve(
+                owner, session_id,
+                message_id, direction
+            )
+
+            if not reserved:
+
+                existing = deliveries.get(
+                    owner, session_id,
+                    message_id, direction
+                )
+
+                if existing["status"] == "delivered":
+                    return {
+                        "accepted": True,
+                        "message_id":
+                            existing["destination_id"]
+                    }
+
+                raise RuntimeError(
+                    "Previous delivery outcome uncertain"
+                )
+
+        try:
+
+            result = await self.context.dispatcher.dispatch(
+                owner,
+                endpoint,
+                payload,
+                telegram_message_id=message_id,
+                reply_to=reply_to,
+                session_id=session_id
+            )
+
+            if not result.get("accepted"):
+                raise RuntimeError("Worker rejected delivery")
+
+            if message_id:
+
+                if not deliveries.finish(
+                    owner, session_id,
+                    message_id, direction,
+                    result.get("message_id")
+                ):
+                    raise RuntimeError(
+                        "Delivery record not finalized"
+                    )
+
+            return result
+
+        except BaseException:
+
+            if message_id:
+
+                deliveries.uncertain(
+                    owner, session_id,
+                    message_id, direction
+                )
+
+            raise
 
     def remember_poll(self, owner, session_id, result):
 

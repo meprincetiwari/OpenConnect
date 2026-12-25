@@ -1,4 +1,5 @@
 from database.production import ProductionDatabase
+from database.deliveries import DeliveryRegistry
 from database.customer_sessions import SessionRegistry
 from database.active_sessions import ActiveSessionRegistry
 from database.customer_consent import ConsentRegistry
@@ -23,6 +24,12 @@ class ApplicationContext:
         )
 
         self.database.initialize()
+
+        self.deliveries = DeliveryRegistry(
+            self.database
+        )
+
+        self.deliveries.initialize()
 
         self.sessions = SessionRegistry(
             self.database
