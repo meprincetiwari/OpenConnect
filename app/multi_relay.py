@@ -573,8 +573,15 @@ class MultiRelay:
 
         await self.telegram.healthcheck()
 
+        from app.supervisor import WorkerSupervisor
+
+        supervisor = WorkerSupervisor(
+            self.context, self
+        )
+
         tasks = [
-            self.telegram_loop()
+            self.telegram_loop(),
+            supervisor.run()
         ]
 
         tasks.extend(
