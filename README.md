@@ -127,3 +127,7 @@ Experimental beta.
 
 Development is currently focused on stability,
 security and reliability rather than new features.
+
+## License
+
+MIT License. See [LICENSE](LICENSE).
