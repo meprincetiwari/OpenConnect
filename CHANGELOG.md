@@ -1,3 +1,43 @@
+## [0.3.0-beta.1] - 2026-12-28
+
+### Added
+- Remote WhatsApp phone-number pairing.
+- Dedicated private WhatsApp conversations without an additional number.
+- Automatic recovery of deleted private groups.
+- Single-participant group isolation.
+- Generic Telegram sender identification.
+- Simplified customer consent and conversation activation.
+- Group metadata verification retries.
+- Group privacy configuration.
+
+### Improved
+- Linux self-hosted deployment compatibility.
+- Session recovery and onboarding reliability.
+- Animated sticker compatibility.
+- Public dependency manifest.
+- Customer privacy and conversation isolation.
+
+### Fixed
+- Repeated group invitation resets during recovery.
+- Unnecessary group profile picture updates.
+- Deleted-group recovery failures.
+- Hardcoded personal sender branding.
+- Missing multimedia dependencies.
+
+### Validation
+- 175 Python automated tests passed.
+- 16 JavaScript automated tests passed.
+- Live bidirectional messaging and animated sticker testing.
+
+### Known limitations
+- WhatsApp integration uses the unofficial Baileys library.
+- Private conversations appear as WhatsApp groups.
+- WhatsApp controls message alignment and native group controls.
+- Linked-device authorization and explicit forwarding consent are required.
+- Service recovery may require customer approval.
+- Voice and video call bridging is not supported.
+- Broader reliability and independent security testing remain pending.
+
 # Changelog
 
 ## v0.2.0-beta.1 — 2026-12-25

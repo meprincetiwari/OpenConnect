@@ -94,3 +94,26 @@ backups/
 
 # Runtime application data
 /data/
+
+# OpenConnect runtime data
+.env
+.env.*
+!.env.example
+*.db
+*.db-*
+*.sqlite
+*.sqlite3
+*.sqlite3-*
+*.sqlite-*
+customer_sessions/
+node_modules/
+.venv/
+__pycache__/
+*.pyc
+*.log
+*.backup
+*.backup.*
+*.recovery-backup
+openconnect-*-backup-*/
+*.img
+*.sparsebundle/

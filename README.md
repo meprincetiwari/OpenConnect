@@ -178,3 +178,45 @@ not affiliated with Telegram, WhatsApp or Meta.
 Report bugs and suggestions through GitHub Issues.
 Never include authentication credentials, approval codes,
 private messages or session files in public reports.
+
+
+## OpenConnect v0.3.0-beta.1
+
+OpenConnect is a self-hosted messaging bridge connecting
+Telegram and WhatsApp without requiring an additional
+WhatsApp number or public inbound server ports.
+
+### Features
+
+- Remote phone-number pairing
+- Independent Telegram contact topics
+- Private WhatsApp conversation groups
+- Bidirectional text and multimedia messaging
+- Animated sticker conversion
+- Replies, reactions and polls
+- Generic Telegram sender labels
+- Deleted-group recovery
+- Single-participant privacy enforcement
+
+### Security and limitations
+
+OpenConnect uses unofficial WhatsApp linked-device integration
+through Baileys. It is not affiliated with WhatsApp, Meta,
+or Telegram.
+
+Linked-device authorization grants account-level access.
+OpenConnect is designed to relay only explicitly authorized
+conversations.
+
+Messages crossing the bridge do not retain end-to-end
+encryption across both platforms.
+
+This is beta software. WhatsApp protocol changes may affect
+availability and compatibility.
+
+### Testing
+
+- Python: 175 passing tests
+- JavaScript: 16 passing tests
+- Total: 191 passing automated tests
+

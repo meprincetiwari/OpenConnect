@@ -7,3 +7,7 @@ python-dotenv
 pytest
 pytest-asyncio
 aiosqlite
+Pillow==13.0.0
+lottie==0.7.2
+CairoSVG==2.9.1
+qrcode==8.3.1

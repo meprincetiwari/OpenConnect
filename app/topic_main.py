@@ -9,6 +9,7 @@ from app.topic_relay import TopicRelay
 from app.recovery import SessionRecovery
 from app.web_onboarding import web_wait_for_approval
 from app.worker_client import WorkerClient
+from app.remote_onboarding import (remote_approval, split_phone, phone_identity, RemoteOnboardingError)
 
 
 class OnboardingFailure(RuntimeError):
@@ -86,7 +87,7 @@ async def main(owners):
         recovery.suspend(owner, session)
         await relay.remove_route(owner, session)
 
-    async def onboard(owner, name, session_id=None, relink=False):
+    async def onboard(owner, name, session_id=None, relink=False, phone=None, origin_thread=None):
         async with lock:
             restored = session_id is not None
             ready = False
@@ -94,9 +95,14 @@ async def main(owners):
             thread = None
             created_thread = None
             relink_prepared = False
+            pairing_message = None
+            expected_identity = None
             try:
                 if restored:
                     row = context.router.get_authorized_session(owner, session_id)
+                    expected_identity = row["whatsapp_identity"]
+                    if phone and not phone_identity(phone, expected_identity):
+                        raise OnboardingFailure("Phone number does not match the existing contact. No credentials changed.")
                     thread = context.topics.thread(owner, session_id)
                     if session_id in relay.routes.values():
                         raise OnboardingFailure("Contact already active. Use its existing topic.")
@@ -113,7 +119,21 @@ async def main(owners):
                 stage = "worker startup"
                 worker = context.manager.start(session_id)
                 stage = "approval"
-                health = await await_approval(worker, WorkerClient(worker))
+                client = WorkerClient(worker)
+                if phone or (restored and not relink):
+                    async def deliver_pairing(code):
+                        nonlocal pairing_message
+                        result = await relay.notify(owner,
+                            "OpenConnect device-link code: " + code +
+                            "\nShare privately with the account owner. WhatsApp > Linked Devices > Link a Device > Link with phone number instead. "
+                            "Enter the code, then open the new OpenConnect group and reply START.", origin_thread)
+                        pairing_message = result["result"]["message_id"]
+                    async def remote(c):
+                        return await remote_approval(c, phone=phone,
+                            expected_identity=expected_identity, deliver_pairing=deliver_pairing)
+                    health = await await_approval(worker, client, approval=remote)
+                else:
+                    health = await await_approval(worker, client)
                 identity = health.get("whatsapp_identity")
                 if not identity:
                     raise OnboardingFailure("Missing authenticated WhatsApp identity")
@@ -141,8 +161,16 @@ async def main(owners):
                 stage = "route registration"
                 relay.add_route(owner, session_id)
                 ready = True
-                await notify(owner, "Contact linked. Ask the WhatsApp participant to send /connect in their self-chat.", thread)
-            except OnboardingFailure as exc:
+                if phone or (restored and not relink):
+                    try:
+                        await client.request("POST", "/conversation/control", {"action": "connect"})
+                    except Exception:
+                        await notify(owner, "Contact linked. Automatic activation failed; ask them to reply START again.", thread)
+                    else:
+                        await notify(owner, "Connected. You can start chatting.", thread)
+                else:
+                    await notify(owner, "Contact linked. Ask the WhatsApp participant to send /connect in their self-chat.", thread)
+            except (OnboardingFailure, RemoteOnboardingError) as exc:
                 print("[TOPIC ONBOARDING]", stage, str(exc), flush=True)
                 await notify(owner, str(exc), thread)
             except sqlite3.IntegrityError as exc:
@@ -152,6 +180,11 @@ async def main(owners):
                 print("[TOPIC ONBOARDING ERROR]", stage, type(exc).__name__, flush=True)
                 await notify(owner, "Onboarding did not finish at " + stage + ". Check the host console and use /contacts to recover.", thread)
             finally:
+                if pairing_message is not None:
+                    try:
+                        await relay.telegram.request("deleteMessage", {"chat_id": owner, "message_id": pairing_message})
+                    except Exception:
+                        pass
                 if not ready and session_id is not None:
                     # Never revoke an existing customer on an unsuccessful resume.
                     # A request for an already active contact must not stop it.
@@ -192,11 +225,19 @@ async def main(owners):
         if relay.onboarding_task and not relay.onboarding_task.done():
             await notify(owner, "Another onboarding is in progress. Finish it or use /cancelonboarding.", thread)
             return
+        try:
+            argument, phone = split_phone(argument)
+        except ValueError:
+            await notify(owner, "Use an international number with +countrycode and no spaces, after the contact name or recovery ID.", thread)
+            return
+        if command == "/resume" and phone:
+            await notify(owner, "Use /resume without a phone number, or /relink to link again.", thread)
+            return
         if command == "/newcontact":
             if not argument:
                 await notify(owner, "Use /newcontact Name", thread)
                 return
-            relay.onboarding_task = asyncio.create_task(onboard(owner, argument[:80]))
+            relay.onboarding_task = asyncio.create_task(onboard(owner, argument[:80], phone=phone, origin_thread=thread))
         else:
             sid = context.topics.resolve(owner, thread)
             if argument:
@@ -211,8 +252,13 @@ async def main(owners):
             if sid in relay.routes.values():
                 await notify(owner, "Contact is already active.", thread)
                 return
-            relay.onboarding_task = asyncio.create_task(onboard(owner, "WhatsApp " + sid[:8], sid, command == "/relink"))
-        await notify(owner, "Complete customer approval in the browser on the OpenConnect host.", thread)
+            relay.onboarding_task = asyncio.create_task(onboard(owner, "WhatsApp " + sid[:8], sid, command == "/relink", phone=phone, origin_thread=thread))
+        if phone:
+            await notify(owner, "Preparing device-link code…", thread)
+        elif command == "/resume":
+            await notify(owner, "Waiting for START in the private OpenConnect group.", thread)
+        else:
+            await notify(owner, "Complete QR onboarding in the browser on the OpenConnect host. For remote linking include +countrycode-number with no separators.", thread)
 
     async def monitor():
         failures = {}
@@ -262,7 +308,7 @@ async def main(owners):
                     context.consent.revoke(owner, row["session_id"])
         relay.manage = manage
         monitor_task = asyncio.create_task(monitor())
-        print("[READY] Topic mode. /newcontact Name, /contacts, /resume, /relink. QR opens on host.", flush=True)
+        print("[READY] Topic mode. /newcontact Name, /contacts, /resume, /relink. Remote pairing: /newcontact Name +number. QR remains local.", flush=True)
         await relay.run()
     finally:
         if monitor_task:
