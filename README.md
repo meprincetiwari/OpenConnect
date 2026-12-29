@@ -17,7 +17,7 @@ Your contacts continue using WhatsApp normally.
 
 ## Requirements
 
-- Python 3.12 or later
+- Python 3.12–3.14
 - Node.js 24
 - FFmpeg and Cairo
 - Git
@@ -45,8 +45,11 @@ To start OpenConnect again:
 ./install.sh --start
 ```
 
-Supported platforms: Ubuntu/Debian and macOS.
-Homebrew is required on macOS.
+Supported platforms: Ubuntu/Debian with Python 3.12–3.14,
+and macOS with Homebrew.
+
+Keep OpenConnect running while using it. For continuous
+availability, run it on an always-on computer or server.
 
 ## Connecting someone
 
