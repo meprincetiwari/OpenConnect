@@ -28,131 +28,25 @@ port forwarding or external web hosting is required.
 
 ## Installation
 
-### 1. Install system dependencies
-
-Ubuntu / Debian:
-
-```bash
-sudo apt update
-sudo apt install -y git python3 python3-venv python3-pip \
-  ffmpeg libcairo2 libcairo2-dev pkg-config \
-  build-essential python3-dev
-```
-
-macOS:
-
-```bash
-brew install git python@3.12 node@24 ffmpeg cairo pkg-config
-export PATH="$(brew --prefix node@24)/bin:$PATH"
-```
-
-On Linux, install Node.js 24 from https://nodejs.org/
-if it is not already available.
-
-Verify your installation:
-
-```bash
-python3 --version
-node --version
-npm --version
-ffmpeg -version
-```
-
-### 2. Download OpenConnect
-
 ```bash
 git clone https://github.com/meprincetiwari/OpenConnect.git
 cd OpenConnect
+./install.sh
 ```
 
-### 3. Install application dependencies
+Follow the interactive setup instructions.
+
+The installer prepares dependencies, private storage
+and Telegram configuration automatically.
+
+To start OpenConnect again:
 
 ```bash
-python3 -m venv .venv
-source .venv/bin/activate
-
-python -m pip install --upgrade pip
-python -m pip install -r requirements.txt
-
-cd bridges/whatsapp
-npm ci
-cd ../..
+./install.sh --start
 ```
 
-On macOS, use `python3.12` instead of `python3` when
-creating the virtual environment if necessary.
-
-### 4. Configure Telegram
-
-Open @BotFather in Telegram.
-
-- Create a bot using `/newbot`.
-- Copy your bot token.
-- Enable Threaded Mode for the bot.
-- Open your new bot and send `/start`.
-
-Obtain your numeric Telegram user ID and configure
-OpenConnect:
-
-```bash
-umask 077
-nano .env
-```
-
-Add the following values:
-
-```env
-TELEGRAM_BOT_TOKEN=YOUR_BOT_TOKEN
-TELEGRAM_CHAT_ID=YOUR_TELEGRAM_ID
-```
-
-Save the file and protect it:
-
-```bash
-chmod 600 .env
-```
-
-Never share your bot token or commit your `.env` file.
-
-### 5. Configure private storage
-
-Choose a private directory for authentication credentials
-and application data, preferably on an encrypted volume.
-
-```bash
-export OPENCONNECT_DATA="$HOME/.openconnect-data"
-
-umask 077
-
-mkdir -p "$OPENCONNECT_DATA/customer_sessions"
-mkdir -p "$OPENCONNECT_DATA/database"
-
-export OPENCONNECT_AUTH_ROOT="$OPENCONNECT_DATA/customer_sessions"
-export OPENCONNECT_DATABASE="$OPENCONNECT_DATA/database/openconnect.db"
-```
-
-These commands restrict access to the stored files but do not
-enable disk encryption automatically.
-
-### 6. Start OpenConnect
-
-From the project directory:
-
-```bash
-source .venv/bin/activate
-
-python -m app.main --topics --owners "$(
-python - <<'PY'
-from config.settings import settings
-print(settings.telegram_chat_id)
-PY
-)"
-```
-
-Keep OpenConnect running while using the bridge.
-
-For continuous operation, run it on an always-on computer
-or configure it as a system service.
+Supported platforms: Ubuntu/Debian and macOS.
+Homebrew is required on macOS.
 
 ## Connecting someone
 
